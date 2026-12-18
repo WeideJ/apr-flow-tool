@@ -1,6 +1,6 @@
 # APR Flow Explorer 操作說明
 
-環境需求和啟動步驟見 [專案首頁](../README.md)。雙擊 `start.cmd` 時，若工具已在執行，啟動檔會重啟目前的服務。也可以用 PowerShell 執行 `restart.ps1`，其 `-NoBrowser` 選項只啟動或重啟服務，`-Port` 可指定其他連接埠。
+環境需求和啟動步驟見 [專案首頁](../README.md)。
 
 ## 操作
 
