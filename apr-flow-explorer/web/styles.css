@@ -252,10 +252,12 @@ button.line-no:hover { background: #23344b; color: #e2eeff; }
 .line-no[aria-current="true"] { box-shadow: inset 2px 0 #a5ceff; color: #d5e7ff; }
 button.line-no:focus-visible { outline-offset: -2px; }
 .code-text { display: block; padding-right: 10px; tab-size: 4; }
-.code-line.comment .code-text { color: var(--quiet); }
-.code-keyword { color: #cbbdff; }
+.code-line.comment .code-text, .code-comment, .code-operator { color: var(--quiet); }
+.code-keyword, .code-command { color: #cbbdff; }
 .code-string { color: #9ae0bd; }
 .code-var { color: #f4c487; }
+.code-target { color: var(--mint); }
+.code-dependency { color: #a4caff; }
 .code-text mark { background: #554275; color: #f1eaff; }
 .code-text mark.find-current { background: #d4c5ff; color: #1c1530; }
 .quick-sim { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid #2f4456; border-radius: 7px; padding: 8px 9px; width: 100%; margin-top: 8px; text-align: left; background: #1a2534; }

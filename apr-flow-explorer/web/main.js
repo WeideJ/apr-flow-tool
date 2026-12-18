@@ -321,7 +321,54 @@ function renderGraph() {
   else renderChart();
 }
 
-function codeText(line, hits = []) {
+const tclCodeTokens = /(?<string>"(?:\\.|[^"\\])*")|(?<var>\$(?:\{[^}]+\}|[\w:]+))|(?<keyword>\b(?:set|if|elseif|else|source|proc|foreach|return|read_sdc|read_verilog|copy_block)\b)/g;
+const makeAssignment = /^ *(?<var>[\w.-]+)[ \t]*(?<operator>:{1,3}=|[+?!]?=)/d;
+const makeDirective = /^ *(?<keyword>-?include|sinclude|ifeq|ifneq|ifdef|ifndef|else|endif|override|export|unexport|private|define|endef|undefine|vpath)(?=[ \t(]|$)(?![ \t]*[:=])/d;
+const makeRule = /^ *(?<target>[^\s#:;=](?:[^#:;=]*[^\s#:;=])?)\s*(?<operator>::?)(?![:=])/d;
+const makeCommand = /^\t[ \t]*[@+-]*[ \t]*(?<command>[\w./-]+)/d;
+const makeCodeTokens = /(?<escaped>\\.)|(?<comment>#.*)|(?<var>\$\((?:[^()]|\([^()]*\))*\)|\$\{(?:[^{}]|\{[^{}]*\})*\}|\$\$\w*|\$[\w@<^*%?+|])|(?<string>"(?:\\.|[^"\\])*"|'[^']*'|`(?:\\.|[^`\\])*`)|(?<operator>\|\||&&|[|;])|(?<word>[^\s#$"'`\\|;&]+)/g;
+
+function* makefileCodeTokens(line) {
+  const recipe = line.startsWith("\t");
+  const head = recipe ? makeCommand.exec(line) : makeAssignment.exec(line) ?? makeDirective.exec(line) ?? makeRule.exec(line);
+  if (head) {
+    for (const [style, range] of Object.entries(head.indices.groups)) {
+      if (range) yield [style, ...range];
+    }
+  }
+
+  let inDependencies = Boolean(head?.groups.target);
+  let inRecipe = recipe;
+  let expectCommand = recipe && !head;
+  const offset = head?.[0].length ?? 0;
+  for (const match of line.slice(offset).matchAll(makeCodeTokens)) {
+    let style = Object.keys(match.groups).find(name => match.groups[name] !== undefined);
+    const operator = match.groups.operator;
+    if (operator === ";" && inDependencies) {
+      inDependencies = false;
+      inRecipe = true;
+    }
+    if (operator && inRecipe) expectCommand = true;
+    if (style === "word") {
+      style = expectCommand ? "command" : inDependencies ? "dependency" : null;
+    }
+    if (!operator) expectCommand = false;
+    if (style && style !== "escaped") yield [style, offset + match.index, offset + match.index + match[0].length];
+  }
+}
+
+function* sourceCodeTokens(line, syntax) {
+  if (syntax === "makefile") {
+    yield* makefileCodeTokens(line);
+    return;
+  }
+  for (const match of line.matchAll(tclCodeTokens)) {
+    const style = Object.keys(match.groups).find(name => match.groups[name] !== undefined);
+    yield [style, match.index, match.index + match[0].length];
+  }
+}
+
+function codeText(line, syntax, hits = []) {
   function fragment(start, end) {
     if (start === end) return "";
     let position = start;
@@ -340,12 +387,10 @@ function codeText(line, hits = []) {
   if (line.trimStart().startsWith("#")) return fragment(0, line.length);
   let end = 0;
   let output = "";
-  const pattern = /"(?:\\.|[^"\\])*"|\$(?:\{[^}]+\}|[\w:]+)|\b(?:set|if|elseif|else|source|proc|foreach|return|read_sdc|read_verilog|copy_block)\b/g;
-  for (const hit of line.matchAll(pattern)) {
-    output += fragment(end, hit.index);
-    const style = hit[0][0] === '"' ? "string" : hit[0][0] === "$" ? "var" : "keyword";
-    end = hit.index + hit[0].length;
-    output += `<span class="code-${style}">${fragment(hit.index, end)}</span>`;
+  for (const [style, start, stop] of sourceCodeTokens(line, syntax)) {
+    output += fragment(end, start);
+    output += `<span class="code-${style}">${fragment(start, stop)}</span>`;
+    end = stop;
   }
   return output + fragment(end, line.length);
 }
@@ -353,14 +398,15 @@ function codeText(line, hits = []) {
 function sourceMarkup(content, path) {
   const lines = content.split("\n");
   const isTcl = path.endsWith(".tcl");
+  const syntax = isTcl ? "tcl" : "makefile";
   if (lines.length > 1 && lines.at(-1) === "") lines.pop();
-  return `<div class="source" aria-label="原始碼" ${dataset("file", path)}><div class="source-head"><div class="source-caption"><span>${isTcl ? "TCL" : "MAKEFILE"} · ${lines.length} 行</span>
+  return `<div class="source" aria-label="原始碼" ${dataset("file", path)} ${dataset("syntax", syntax)}><div class="source-head"><div class="source-caption"><span>${isTcl ? "TCL" : "MAKEFILE"} · ${lines.length} 行</span>
     <button data-action="open-child" hidden>開啟子 Tcl</button></div>${searchMarkup("source", isTcl ? "搜尋目前 Tcl" : "搜尋 Makefile")}</div>
     <pre class="code-block">${lines.map((line, i) => {
       const number = i + 1;
       const gutter = isTcl ? `<button class="line-no" data-action="code-line" ${dataset("line", number)} aria-label="定位第 ${number} 行的流程節點">${number}</button>`
         : `<span class="line-no" aria-hidden="true">${number}</span>`;
-      return `<span class="code-line ${line.trimStart().startsWith("#") ? "comment" : ""}" ${dataset("line", number)}>${gutter}<span class="code-text">${codeText(line)}</span></span>`;
+      return `<span class="code-line ${line.trimStart().startsWith("#") ? "comment" : ""}" ${dataset("line", number)}>${gutter}<span class="code-text">${codeText(line, syntax)}</span></span>`;
     }).join("")}</pre></div>`;
 }
 
@@ -812,7 +858,7 @@ function renderSourceSearch() {
       const row = rows[line - 1];
       if (!row) continue;
       const code = $(".code-text", row);
-      code.innerHTML = codeText(code.textContent, hitsByLine.get(line));
+      code.innerHTML = codeText(code.textContent, source.dataset.syntax, hitsByLine.get(line));
       row.classList.toggle("search-marked", hitsByLine.has(line));
     }
     source.dataset.findQuery = search.query;
