@@ -22,7 +22,6 @@
 │     ├─ rm_setup/
 │     └─ rm_icc2_pnr_scripts/
 └─ apr-flow-explorer/          ← 從工具 ZIP 解壓取得
-   ├─ start.cmd                ← 雙擊這個檔案
    ├─ app.py
    └─ web/
 ```
