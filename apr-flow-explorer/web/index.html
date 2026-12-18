@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10141d">
+  <title>APR Flow Explorer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div><strong>APR Flow Explorer</strong><div class="brand-sub">ICC2 Reference Methodology</div></div>
+    </div>
+    <div class="project-tools">
+      <div class="project-name"><span id="project-name">專案載入中</span></div>
+      <div class="read-only">唯讀專案</div>
+      <button class="button" type="button" data-action="reload-project" disabled>重新載入專案</button>
+    </div>
+    <button class="mobile-details" data-action="details" aria-expanded="false">檢視面板</button>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar" id="sidebar" aria-label="專案導覽">
+      <section class="flow-nav">
+        <div class="section-label">Makefile 目標</div>
+        <nav id="flow-nav" aria-label="Makefile 流程"></nav>
+      </section>
+      <section class="file-nav">
+        <div class="section-heading"><h2>Tcl 檔案</h2><span class="count" id="file-count"></span></div>
+        <label class="search"><span class="icon i-search" aria-hidden="true"></span><input id="file-search" type="search" placeholder="搜尋 Tcl 檔案" aria-label="搜尋 Tcl 檔案" autocomplete="off"></label>
+        <div id="file-tree" class="file-tree"></div>
+      </section>
+      <div class="sidebar-footer"><i class="dot mint"></i>本機靜態分析</div>
+    </aside>
+    <div class="column-divider" id="sidebar-divider" role="separator" aria-label="調整專案導覽欄寬" aria-orientation="vertical" aria-controls="sidebar" aria-valuemin="160" aria-valuenow="208" tabindex="0" title="拖曳調整欄寬，也可使用方向鍵"></div>
+
+    <main class="main">
+      <div class="main-top">
+        <div class="page-navigation">
+          <div class="page-buttons" role="group" aria-label="頁面瀏覽紀錄">
+            <button class="button" data-action="page-back" disabled>上一頁</button>
+            <button class="button" data-action="page-forward" disabled>下一頁</button>
+          </div>
+          <div class="breadcrumb" id="breadcrumb"></div>
+        </div>
+        <div class="title-row">
+          <div><h1 id="view-title">載入專案</h1><p id="view-description"></p></div>
+          <div class="title-actions">
+            <button class="button" data-action="all-notes">全部筆記</button>
+            <button class="button impact-launch" data-action="view-impact" hidden disabled>查看影響<span id="impact-count" class="count"></span></button>
+            <button class="button sim-button" data-action="simulation">模擬設定<span id="simulation-count" class="sim-count" hidden></span></button>
+          </div>
+        </div>
+        <p class="reload-status" id="reload-status" role="status" hidden></p>
+      </div>
+      <div class="canvas-panel">
+        <div class="canvas-toolbar">
+          <div class="view-tabs" role="tablist" aria-label="流程檢視">
+            <button data-action="tcl-view" role="tab" aria-selected="true">Tcl 流程圖</button>
+            <button data-action="flow-view" role="tab" aria-selected="false">Makefile 流程</button>
+          </div>
+          <div class="graph-controls" id="graph-controls"></div>
+        </div>
+        <div id="graph-find" class="canvas-find"></div>
+        <div class="graph-scroll" id="graph-scroll" tabindex="0" aria-label="可拖曳空白處平移的流程圖">
+          <div id="graph-content" class="graph-content"><p class="empty">讀取專案檔案中…</p></div>
+        </div>
+        <div class="graph-footer" id="graph-footer"></div>
+      </div>
+    </main>
+
+    <div class="column-divider" id="panel-divider" role="separator" aria-label="調整原始碼欄寬" aria-orientation="vertical" aria-controls="inspector" aria-valuemin="240" aria-valuenow="360" tabindex="0" title="拖曳調整欄寬，也可使用方向鍵"></div>
+    <aside class="inspector" id="inspector" aria-label="檢視面板">
+      <div class="inspector-tabs" role="tablist" aria-label="檢視面板分頁">
+        <button data-action="inspect-tab" role="tab" aria-selected="true">原始碼</button>
+        <button data-action="simulation" role="tab" aria-selected="false">模擬變數</button>
+        <button class="close-inspector" data-action="close-details" aria-label="關閉檢視面板">×</button>
+      </div>
+      <div id="inspector-content" class="inspector-content"></div>
+    </aside>
+  </div>
+  <dialog id="notes-dialog" aria-labelledby="notes-title" aria-describedby="notes-anchor">
+    <header class="notes-header">
+      <div><h2 id="notes-title">節點筆記</h2><p id="notes-anchor" class="notes-anchor"></p></div>
+      <button class="button notes-close" type="button">關閉</button>
+    </header>
+    <div class="notes-content"></div>
+    <p class="notes-status" role="status" aria-live="polite"></p>
+  </dialog>
+  <dialog id="note-index-dialog" aria-labelledby="note-index-title">
+    <header class="notes-header">
+      <div><h2 id="note-index-title">全部筆記</h2><p class="section-note">點擊筆記定位流程圖節點和原始碼。</p></div>
+      <button class="button note-index-close" type="button">關閉</button>
+    </header>
+    <div id="note-index-content"></div>
+  </dialog>
+  <dialog id="impact-dialog" aria-labelledby="impact-title">
+    <header class="notes-header">
+      <div><h2 id="impact-title">專案變數影響</h2><p id="impact-comparison" class="section-note"></p></div>
+      <button class="button impact-close" type="button">關閉</button>
+    </header>
+    <div id="impact-scope" class="impact-scope" hidden>
+      <label>變數範圍<select id="impact-variable"><option value="">全部變更</option></select></label>
+      <label id="impact-mode-field" hidden>比對方式<select id="impact-mode">
+        <option value="single">單獨修改</option>
+        <option value="marginal">在目前組合中比較</option>
+      </select></label>
+    </div>
+    <div id="impact-content"></div>
+  </dialog>
+  <div id="announcer" class="sr-only" role="status" aria-live="polite"></div>
+</body>
+</html>
